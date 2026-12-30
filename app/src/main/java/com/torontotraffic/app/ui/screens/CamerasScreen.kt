@@ -1,7 +1,6 @@
 package com.torontotraffic.app.ui.screens
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -18,33 +17,33 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.automirrored.filled.ViewList
 import androidx.compose.material.icons.filled.Clear
 import androidx.compose.material.icons.filled.Search
-import androidx.compose.material.icons.filled.Star
-import androidx.compose.material.icons.outlined.StarBorder
-import androidx.compose.material3.Card
-import androidx.compose.material3.CardDefaults
+import androidx.compose.material.icons.filled.ViewAgenda
 import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.ExperimentalMaterial3Api
-import androidx.compose.material3.FilterChip
 import androidx.compose.material3.Icon
 import androidx.compose.material3.IconButton
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.unit.dp
-import coil3.compose.AsyncImage
 import com.torontotraffic.app.data.TrafficCamera
 import com.torontotraffic.app.ui.TrafficUiState
+import com.torontotraffic.app.ui.components.CameraCompactCard
+import com.torontotraffic.app.ui.components.CameraVisualCard
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -56,52 +55,112 @@ fun CamerasScreen(
     onCameraClick: (TrafficCamera) -> Unit,
     onToggleFavorite: (String) -> Unit,
 ) {
+    var compactMode by rememberSaveable { mutableStateOf(false) }
+
     Column(modifier = Modifier.fillMaxSize()) {
-        OutlinedTextField(
-            value = uiState.searchQuery,
-            onValueChange = onSearchQueryChange,
+        Row(
             modifier = Modifier
                 .fillMaxWidth()
                 .padding(horizontal = 16.dp, vertical = 8.dp),
-            placeholder = { Text("Search streets, highways, or #") },
-            leadingIcon = { Icon(Icons.Default.Search, contentDescription = null) },
-            trailingIcon = {
-                if (uiState.searchQuery.isNotEmpty()) {
-                    IconButton(onClick = { onSearchQueryChange("") }) {
-                        Icon(Icons.Default.Clear, contentDescription = "Clear search")
-                    }
-                }
-            },
-            singleLine = true,
-            shape = RoundedCornerShape(14.dp),
-        )
-
-        LazyRow(
-            contentPadding = PaddingValues(horizontal = 16.dp),
+            verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(8.dp),
         ) {
-            items(uiState.corridors, key = { it.first }) { (corridor, count) ->
-                FilterChip(
-                    selected = uiState.selectedCorridor == corridor,
-                    onClick = { onSelectCorridor(corridor) },
-                    label = { Text("$corridor ($count)") },
-                )
+            Surface(
+                modifier = Modifier
+                    .weight(1f)
+                    .height(48.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .padding(horizontal = 14.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Icon(
+                        imageVector = Icons.Default.Search,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant,
+                        modifier = Modifier.size(20.dp),
+                    )
+                    Spacer(modifier = Modifier.width(10.dp))
+                    Box(modifier = Modifier.weight(1f)) {
+                        if (uiState.searchQuery.isEmpty()) {
+                            Text(
+                                text = "Search highways, streets, or #",
+                                style = MaterialTheme.typography.bodyMedium,
+                                color = MaterialTheme.colorScheme.onSurfaceVariant,
+                                maxLines = 1,
+                            )
+                        }
+                        BasicTextField(
+                            value = uiState.searchQuery,
+                            onValueChange = onSearchQueryChange,
+                            singleLine = true,
+                            textStyle = MaterialTheme.typography.bodyMedium.copy(
+                                color = MaterialTheme.colorScheme.onSurface,
+                            ),
+                            cursorBrush = SolidColor(MaterialTheme.colorScheme.primary),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
+                    if (uiState.searchQuery.isNotEmpty()) {
+                        IconButton(
+                            onClick = { onSearchQueryChange("") },
+                            modifier = Modifier.size(28.dp),
+                        ) {
+                            Icon(
+                                imageVector = Icons.Default.Clear,
+                                contentDescription = "Clear search",
+                                modifier = Modifier.size(18.dp),
+                            )
+                        }
+                    }
+                }
+            }
+
+            Surface(
+                onClick = { compactMode = !compactMode },
+                modifier = Modifier.size(48.dp),
+                shape = RoundedCornerShape(14.dp),
+                color = MaterialTheme.colorScheme.surface,
+                border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                Box(contentAlignment = Alignment.Center) {
+                    Icon(
+                        imageVector = if (compactMode) {
+                            Icons.Default.ViewAgenda
+                        } else {
+                            Icons.AutoMirrored.Filled.ViewList
+                        },
+                        contentDescription = if (compactMode) "Visual feed view" else "Compact list view",
+                        tint = MaterialTheme.colorScheme.primary,
+                    )
+                }
             }
         }
+
+        CorridorFilterRow(
+            corridors = uiState.corridors,
+            selectedCorridor = uiState.selectedCorridor,
+            onSelectCorridor = onSelectCorridor,
+        )
 
         if (uiState.warningMessage != null) {
             Surface(
                 color = MaterialTheme.colorScheme.secondaryContainer,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 4.dp),
-                shape = RoundedCornerShape(10.dp),
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                shape = RoundedCornerShape(12.dp),
             ) {
                 Text(
                     text = uiState.warningMessage,
                     style = MaterialTheme.typography.bodySmall,
                     color = MaterialTheme.colorScheme.onSecondaryContainer,
-                    modifier = Modifier.padding(10.dp),
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 8.dp),
                 )
             }
         }
@@ -111,7 +170,15 @@ fun CamerasScreen(
                 modifier = Modifier.fillMaxSize(),
                 contentAlignment = Alignment.Center,
             ) {
-                CircularProgressIndicator()
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    CircularProgressIndicator()
+                    Spacer(modifier = Modifier.height(12.dp))
+                    Text(
+                        text = "Loading live Toronto & GTA cameras...",
+                        style = MaterialTheme.typography.bodyMedium,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                    )
+                }
             }
         } else {
             PullToRefreshBox(
@@ -126,24 +193,34 @@ fun CamerasScreen(
                         contentAlignment = Alignment.Center,
                     ) {
                         Text(
-                            text = "No traffic cameras match your filter.",
+                            text = "No cameras match your filter.",
                             style = MaterialTheme.typography.bodyLarge,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
                     }
                 } else {
                     LazyColumn(
-                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 8.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(if (compactMode) 10.dp else 14.dp),
                     ) {
                         items(cameras, key = { it.id }) { camera ->
-                            CameraListCard(
-                                camera = camera,
-                                isFavorite = camera.id in uiState.favoriteIds,
-                                refreshEpochMillis = uiState.refreshEpochMillis,
-                                onClick = { onCameraClick(camera) },
-                                onToggleFavorite = { onToggleFavorite(camera.id) },
-                            )
+                            if (compactMode) {
+                                CameraCompactCard(
+                                    camera = camera,
+                                    isFavorite = camera.id in uiState.favoriteIds,
+                                    refreshEpochMillis = uiState.refreshEpochMillis,
+                                    onClick = { onCameraClick(camera) },
+                                    onToggleFavorite = { onToggleFavorite(camera.id) },
+                                )
+                            } else {
+                                CameraVisualCard(
+                                    camera = camera,
+                                    isFavorite = camera.id in uiState.favoriteIds,
+                                    refreshEpochMillis = uiState.refreshEpochMillis,
+                                    onClick = { onCameraClick(camera) },
+                                    onToggleFavorite = { onToggleFavorite(camera.id) },
+                                )
+                            }
                         }
                     }
                 }
@@ -153,61 +230,43 @@ fun CamerasScreen(
 }
 
 @Composable
-fun CameraListCard(
-    camera: TrafficCamera,
-    isFavorite: Boolean,
-    refreshEpochMillis: Long,
-    onClick: () -> Unit,
-    onToggleFavorite: () -> Unit,
+fun CorridorFilterRow(
+    corridors: List<Pair<String, Int>>,
+    selectedCorridor: String,
+    onSelectCorridor: (String) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
-    Card(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(onClick = onClick),
-        elevation = CardDefaults.cardElevation(defaultElevation = 2.dp),
-        shape = RoundedCornerShape(14.dp),
+    LazyRow(
+        modifier = modifier,
+        contentPadding = PaddingValues(horizontal = 16.dp, vertical = 4.dp),
+        horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
-        Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
-            AsyncImage(
-                model = camera.imageUrlWithCacheBust(refreshEpochMillis),
-                contentDescription = camera.name,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .size(width = 104.dp, height = 72.dp)
-                    .clip(RoundedCornerShape(10.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
-            )
-            Spacer(modifier = Modifier.width(12.dp))
-            Column(modifier = Modifier.weight(1f)) {
+        items(corridors, key = { it.first }) { (corridor, count) ->
+            val selected = selectedCorridor == corridor
+            Surface(
+                onClick = { onSelectCorridor(corridor) },
+                shape = RoundedCornerShape(50),
+                color = if (selected) {
+                    MaterialTheme.colorScheme.primary
+                } else {
+                    MaterialTheme.colorScheme.surface
+                },
+                border = if (selected) {
+                    null
+                } else {
+                    BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant)
+                },
+                shadowElevation = if (selected) 2.dp else 0.dp,
+            ) {
                 Text(
-                    text = camera.name,
-                    style = MaterialTheme.typography.titleSmall,
-                    maxLines = 2,
-                    overflow = TextOverflow.Ellipsis,
-                )
-                Spacer(modifier = Modifier.height(4.dp))
-                Text(
-                    text = "${camera.corridor} • ${camera.source.displayName}",
-                    style = MaterialTheme.typography.bodySmall,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            IconButton(onClick = onToggleFavorite) {
-                Icon(
-                    imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
-                    contentDescription = if (isFavorite) "Remove favorite" else "Add favorite",
-                    tint = if (isFavorite) {
-                        MaterialTheme.colorScheme.secondary
+                    text = "$corridor ($count)",
+                    style = MaterialTheme.typography.labelMedium,
+                    color = if (selected) {
+                        MaterialTheme.colorScheme.onPrimary
                     } else {
-                        MaterialTheme.colorScheme.onSurfaceVariant
+                        MaterialTheme.colorScheme.onSurface
                     },
+                    modifier = Modifier.padding(horizontal = 14.dp, vertical = 8.dp),
                 )
             }
         }
