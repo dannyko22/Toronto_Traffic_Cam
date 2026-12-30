@@ -1,0 +1,19 @@
+# Copy this file to local.properties (which is gitignored) and fill in your keys.
+
+# Path to your Android SDK (Android Studio sets this automatically)
+# sdk.dir=C\:\\Users\\YOUR_USER\\AppData\\Local\\Android\\Sdk
+
+# Google Maps SDK for Android API Key (required for the Traffic Map tab)
+# Restrict this key to package com.torontotraffic.app and your signing SHA-1 in Google Cloud Console.
+MAPS_API_KEY=
+
+# Optional: Free 511 Ontario Developer API Key (https://511on.ca/)
+# Enables live provincial highway cameras (401, 400, 403, 404, 427, QEW, Hwy 7, etc.).
+ONTARIO_511_API_KEY=
+
+# AdMob App ID (replace with your production AdMob App ID before Play Store release)
+# Defaults to Google's sample App ID in debug builds.
+ADMOB_APP_ID=ca-app-pub-3940256099942544~3347511713
+
+# Optional: Override release Banner Ad Unit ID
+# ADMOB_BANNER_UNIT_ID=ca-app-pub-6778581968244410/2687499686
