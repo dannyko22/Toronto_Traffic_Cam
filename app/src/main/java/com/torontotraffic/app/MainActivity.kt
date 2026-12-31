@@ -20,6 +20,10 @@ import androidx.compose.material.icons.filled.Map
 import androidx.compose.material.icons.filled.Refresh
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Videocam
+import androidx.compose.material.icons.outlined.Info
+import androidx.compose.material.icons.outlined.Map
+import androidx.compose.material.icons.outlined.StarBorder
+import androidx.compose.material.icons.outlined.Videocam
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.Icon
@@ -41,6 +45,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.unit.dp
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
@@ -78,11 +83,12 @@ class MainActivity : ComponentActivity() {
 private enum class TopLevelTab(
     val route: String,
     val label: String,
-    val icon: ImageVector,
+    val selectedIcon: ImageVector,
+    val unselectedIcon: ImageVector,
 ) {
-    CAMERAS("cameras", "Cameras", Icons.Default.Videocam),
-    MAP("map", "Traffic Map", Icons.Default.Map),
-    FAVORITES("favorites", "Favorites", Icons.Default.Star),
+    CAMERAS("cameras", "Cameras", Icons.Filled.Videocam, Icons.Outlined.Videocam),
+    MAP("map", "Traffic Map", Icons.Filled.Map, Icons.Outlined.Map),
+    FAVORITES("favorites", "Favorites", Icons.Filled.Star, Icons.Outlined.StarBorder),
 }
 
 @OptIn(ExperimentalMaterial3Api::class)
@@ -119,9 +125,23 @@ private fun TorontoTrafficRoot(
                                 verticalAlignment = Alignment.CenterVertically,
                                 horizontalArrangement = Arrangement.spacedBy(10.dp),
                             ) {
+                                Surface(
+                                    modifier = Modifier.size(32.dp),
+                                    shape = RoundedCornerShape(10.dp),
+                                    color = BrandColors.Cobalt,
+                                ) {
+                                    Box(contentAlignment = Alignment.Center) {
+                                        Icon(
+                                            imageVector = Icons.Filled.Videocam,
+                                            contentDescription = null,
+                                            tint = Color.White,
+                                            modifier = Modifier.size(18.dp),
+                                        )
+                                    }
+                                }
                                 Text(
                                     text = title,
-                                    style = MaterialTheme.typography.headlineSmall,
+                                    style = MaterialTheme.typography.titleLarge,
                                 )
                                 if (uiState.cameras.isNotEmpty() && currentRoute == TopLevelTab.CAMERAS.route) {
                                     Surface(
@@ -135,7 +155,7 @@ private fun TorontoTrafficRoot(
                                         ) {
                                             Box(
                                                 modifier = Modifier
-                                                    .size(7.dp)
+                                                    .size(6.dp)
                                                     .clip(CircleShape)
                                                     .background(BrandColors.LiveGreen),
                                             )
@@ -159,30 +179,40 @@ private fun TorontoTrafficRoot(
                             }
                             IconButton(onClick = { navController.navigate("about") }) {
                                 Icon(
-                                    Icons.Default.Info,
+                                    Icons.Outlined.Info,
                                     contentDescription = "About",
                                     tint = MaterialTheme.colorScheme.onSurfaceVariant,
                                 )
                             }
                         },
                     )
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                    )
                 }
             }
         },
         bottomBar = {
             if (showMainChrome) {
                 Column {
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                    )
                     AdMobBanner()
-                    HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+                    HorizontalDivider(
+                        thickness = 0.5.dp,
+                        color = MaterialTheme.colorScheme.outlineVariant.copy(alpha = 0.7f),
+                    )
                     NavigationBar(
                         containerColor = MaterialTheme.colorScheme.surface,
                         tonalElevation = 0.dp,
                     ) {
                         TopLevelTab.entries.forEach { tab ->
+                            val selected = currentRoute == tab.route
                             NavigationBarItem(
-                                selected = currentRoute == tab.route,
+                                selected = selected,
                                 onClick = {
                                     if (tab == TopLevelTab.MAP) {
                                         focusedMapCameraId = null
@@ -193,11 +223,18 @@ private fun TorontoTrafficRoot(
                                         restoreState = true
                                     }
                                 },
-                                icon = { Icon(tab.icon, contentDescription = tab.label) },
+                                icon = {
+                                    Icon(
+                                        imageVector = if (selected) tab.selectedIcon else tab.unselectedIcon,
+                                        contentDescription = tab.label,
+                                    )
+                                },
                                 label = { Text(tab.label) },
                                 colors = NavigationBarItemDefaults.colors(
                                     selectedIconColor = MaterialTheme.colorScheme.primary,
                                     selectedTextColor = MaterialTheme.colorScheme.primary,
+                                    unselectedIconColor = MaterialTheme.colorScheme.onSurfaceVariant,
+                                    unselectedTextColor = MaterialTheme.colorScheme.onSurfaceVariant,
                                     indicatorColor = MaterialTheme.colorScheme.primaryContainer,
                                 ),
                             )

@@ -34,9 +34,13 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import coil3.compose.AsyncImage
+import coil3.request.ImageRequest
+import coil3.request.crossfade
+import com.torontotraffic.app.data.CameraSource
 import com.torontotraffic.app.data.TrafficCamera
 import com.torontotraffic.app.ui.theme.BrandColors
 
@@ -51,7 +55,7 @@ fun LiveBadge(
         shape = RoundedCornerShape(50),
     ) {
         Row(
-            modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
+            modifier = Modifier.padding(horizontal = 9.dp, vertical = 4.dp),
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.spacedBy(5.dp),
         ) {
@@ -79,39 +83,50 @@ fun CameraVisualCard(
     onToggleFavorite: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
+    val corridorColor = if (camera.source == CameraSource.ONTARIO_511) {
+        BrandColors.Cobalt
+    } else {
+        BrandColors.Slate900
+    }
+
     Card(
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
-        shape = RoundedCornerShape(18.dp),
+        shape = RoundedCornerShape(20.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
-        elevation = CardDefaults.cardElevation(defaultElevation = 1.dp),
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
+        elevation = CardDefaults.cardElevation(defaultElevation = 1.5.dp),
     ) {
         Column {
+            // Unobstructed 16:9 live traffic monitor viewport
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
                     .aspectRatio(16f / 9f)
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .background(BrandColors.Slate900),
             ) {
                 AsyncImage(
-                    model = camera.imageUrlWithCacheBust(refreshEpochMillis),
+                    model = ImageRequest.Builder(context)
+                        .data(camera.imageUrlWithCacheBust(refreshEpochMillis))
+                        .crossfade(true)
+                        .build(),
                     contentDescription = camera.name,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.matchParentSize(),
                 )
 
+                // Subtle top scrim only so bottom of road feed stays completely clear
                 Box(
                     modifier = Modifier
                         .matchParentSize()
                         .background(
                             Brush.verticalGradient(
                                 colorStops = arrayOf(
-                                    0.0f to Color(0x44000000),
-                                    0.35f to Color.Transparent,
-                                    0.65f to Color.Transparent,
-                                    1.0f to Color(0xAA0F172A),
+                                    0.0f to Color(0x40000000),
+                                    0.28f to Color.Transparent,
+                                    1.0f to Color.Transparent,
                                 ),
                             ),
                         ),
@@ -127,7 +142,7 @@ fun CameraVisualCard(
                     onClick = onToggleFavorite,
                     modifier = Modifier
                         .align(Alignment.TopEnd)
-                        .padding(8.dp)
+                        .padding(10.dp)
                         .size(36.dp),
                     shape = CircleShape,
                     color = Color(0x990F172A),
@@ -137,53 +152,34 @@ fun CameraVisualCard(
                             imageVector = if (isFavorite) Icons.Filled.Star else Icons.Outlined.StarBorder,
                             contentDescription = if (isFavorite) "Remove favorite" else "Add favorite",
                             tint = if (isFavorite) BrandColors.FavoriteGold else Color.White,
-                            modifier = Modifier.size(20.dp),
+                            modifier = Modifier.size(19.dp),
                         )
                     }
                 }
+            }
 
+            // Editorial white metadata footer
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+                verticalArrangement = Arrangement.spacedBy(6.dp),
+            ) {
                 Row(
-                    modifier = Modifier
-                        .align(Alignment.BottomStart)
-                        .fillMaxWidth()
-                        .padding(horizontal = 12.dp, vertical = 10.dp),
                     verticalAlignment = Alignment.CenterVertically,
-                    horizontalArrangement = Arrangement.SpaceBetween,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
                 ) {
                     Surface(
-                        color = MaterialTheme.colorScheme.primary.copy(alpha = 0.92f),
-                        shape = RoundedCornerShape(8.dp),
+                        color = corridorColor.copy(alpha = 0.11f),
+                        shape = RoundedCornerShape(6.dp),
                     ) {
                         Text(
                             text = camera.corridor,
                             style = MaterialTheme.typography.labelSmall,
-                            color = Color.White,
-                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 3.dp),
+                            color = corridorColor,
+                            modifier = Modifier.padding(horizontal = 7.dp, vertical = 2.5.dp),
                         )
                     }
-                    Text(
-                        text = "#${camera.number}",
-                        style = MaterialTheme.typography.labelSmall,
-                        color = Color.White.copy(alpha = 0.9f),
-                    )
-                }
-            }
-
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .padding(horizontal = 14.dp, vertical = 12.dp),
-                verticalAlignment = Alignment.CenterVertically,
-            ) {
-                Column(modifier = Modifier.weight(1f)) {
-                    Text(
-                        text = camera.name,
-                        style = MaterialTheme.typography.titleMedium,
-                        color = MaterialTheme.colorScheme.onSurface,
-                        maxLines = 2,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                    Spacer(modifier = Modifier.height(2.dp))
                     Text(
                         text = buildString {
                             append(camera.source.displayName)
@@ -193,14 +189,31 @@ fun CameraVisualCard(
                         },
                         style = MaterialTheme.typography.bodySmall,
                         color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
                     )
                 }
-                Spacer(modifier = Modifier.width(8.dp))
-                Icon(
-                    imageVector = Icons.Default.ChevronRight,
-                    contentDescription = null,
-                    tint = MaterialTheme.colorScheme.onSurfaceVariant,
-                )
+
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    Text(
+                        text = camera.name,
+                        style = MaterialTheme.typography.titleMedium,
+                        color = MaterialTheme.colorScheme.onSurface,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                        modifier = Modifier.weight(1f),
+                    )
+                    Spacer(modifier = Modifier.width(6.dp))
+                    Icon(
+                        imageVector = Icons.Default.ChevronRight,
+                        contentDescription = null,
+                        tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.7f),
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
             }
         }
     }
@@ -215,13 +228,14 @@ fun CameraCompactCard(
     onToggleFavorite: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     Card(
         modifier = modifier
             .fillMaxWidth()
             .clickable(onClick = onClick),
         shape = RoundedCornerShape(16.dp),
         colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
-        border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
+        border = BorderStroke(0.75.dp, MaterialTheme.colorScheme.outlineVariant),
         elevation = CardDefaults.cardElevation(defaultElevation = 0.5.dp),
     ) {
         Row(
@@ -232,12 +246,15 @@ fun CameraCompactCard(
         ) {
             Box(
                 modifier = Modifier
-                    .size(width = 112.dp, height = 74.dp)
+                    .size(width = 114.dp, height = 74.dp)
                     .clip(RoundedCornerShape(12.dp))
-                    .background(MaterialTheme.colorScheme.surfaceVariant),
+                    .background(BrandColors.Slate900),
             ) {
                 AsyncImage(
-                    model = camera.imageUrlWithCacheBust(refreshEpochMillis),
+                    model = ImageRequest.Builder(context)
+                        .data(camera.imageUrlWithCacheBust(refreshEpochMillis))
+                        .crossfade(true)
+                        .build(),
                     contentDescription = camera.name,
                     contentScale = ContentScale.Crop,
                     modifier = Modifier.matchParentSize(),

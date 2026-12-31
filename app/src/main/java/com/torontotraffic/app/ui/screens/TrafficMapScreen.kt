@@ -6,6 +6,7 @@ import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -25,6 +26,7 @@ import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.MyLocation
 import androidx.compose.material.icons.filled.Star
 import androidx.compose.material.icons.filled.Traffic
+import androidx.compose.material.icons.filled.Videocam
 import androidx.compose.material.icons.outlined.StarBorder
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
@@ -39,6 +41,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -46,25 +49,44 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.core.content.ContextCompat
 import coil3.compose.AsyncImage
 import com.google.android.gms.maps.CameraUpdateFactory
 import com.google.android.gms.maps.model.CameraPosition
 import com.google.android.gms.maps.model.LatLng
+import com.google.maps.android.clustering.ClusterItem
 import com.google.maps.android.compose.GoogleMap
 import com.google.maps.android.compose.MapProperties
 import com.google.maps.android.compose.MapUiSettings
+import com.google.maps.android.compose.MapsComposeExperimentalApi
 import com.google.maps.android.compose.Marker
 import com.google.maps.android.compose.MarkerState
+import com.google.maps.android.compose.clustering.Clustering
 import com.google.maps.android.compose.rememberCameraPositionState
 import com.torontotraffic.app.BuildConfig
+import com.torontotraffic.app.data.CameraSource
 import com.torontotraffic.app.data.TrafficCamera
+import com.torontotraffic.app.ui.components.MapMarkerIcons
 import com.torontotraffic.app.ui.theme.BrandColors
+import kotlinx.coroutines.launch
 
 private val TORONTO_CENTER = LatLng(43.6532, -79.3832)
 
+private data class CameraClusterItem(
+    val camera: TrafficCamera,
+    val isFavorite: Boolean,
+) : ClusterItem {
+    override fun getPosition(): LatLng = LatLng(camera.latitude, camera.longitude)
+    override fun getTitle(): String = camera.name
+    override fun getSnippet(): String = camera.corridor
+    override fun getZIndex(): Float = if (isFavorite) 2f else 1f
+}
+
+@OptIn(MapsComposeExperimentalApi::class)
 @Composable
 fun TrafficMapScreen(
     cameras: List<TrafficCamera>,
@@ -105,6 +127,7 @@ fun TrafficMapScreen(
     }
 
     val context = LocalContext.current
+    val scope = rememberCoroutineScope()
     var hasLocationPermission by remember {
         mutableStateOf(
             ContextCompat.checkSelfPermission(
@@ -130,11 +153,17 @@ fun TrafficMapScreen(
         mutableStateOf(cameras.firstOrNull { it.id == focusedCameraId })
     }
 
+    val clusterItems = remember(cameras, favoriteIds) {
+        cameras.map { cam ->
+            CameraClusterItem(camera = cam, isFavorite = cam.id in favoriteIds)
+        }
+    }
+
     val initialTarget = selectedCamera?.let { LatLng(it.latitude, it.longitude) } ?: TORONTO_CENTER
     val cameraPositionState = rememberCameraPositionState {
         position = CameraPosition.fromLatLngZoom(
             initialTarget,
-            if (selectedCamera != null) 14f else 11.5f,
+            if (selectedCamera != null) 14f else 11.2f,
         )
     }
 
@@ -161,20 +190,89 @@ fun TrafficMapScreen(
             ),
             onMapClick = { selectedCamera = null },
         ) {
-            cameras.forEach { cam ->
+            Clustering(
+                items = clusterItems,
+                onClusterClick = { cluster ->
+                    val nextZoom = (cameraPositionState.position.zoom + 2.2f).coerceAtMost(16f)
+                    scope.launch {
+                        cameraPositionState.animate(
+                            CameraUpdateFactory.newLatLngZoom(cluster.position, nextZoom),
+                        )
+                    }
+                    true
+                },
+                onClusterItemClick = { item ->
+                    selectedCamera = item.camera
+                    scope.launch {
+                        cameraPositionState.animate(
+                            CameraUpdateFactory.newLatLng(item.position),
+                        )
+                    }
+                    true
+                },
+                clusterContent = { cluster ->
+                    val count = cluster.size
+                    val badgeSize = when {
+                        count >= 100 -> 46.dp
+                        count >= 25 -> 40.dp
+                        else -> 35.dp
+                    }
+                    val bgColor = when {
+                        count >= 50 -> BrandColors.Slate900
+                        else -> BrandColors.Cobalt
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(badgeSize)
+                            .clip(CircleShape)
+                            .background(bgColor.copy(alpha = 0.94f))
+                            .border(2.5.dp, Color.White, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Text(
+                            text = count.toString(),
+                            color = Color.White,
+                            fontSize = if (count >= 100) 12.sp else 13.sp,
+                            fontWeight = FontWeight.Bold,
+                        )
+                    }
+                },
+                clusterItemContent = { item ->
+                    val bg = when {
+                        item.isFavorite -> BrandColors.FavoriteGold
+                        item.camera.source == CameraSource.ONTARIO_511 -> BrandColors.Cobalt
+                        else -> BrandColors.Slate900
+                    }
+                    Box(
+                        modifier = Modifier
+                            .size(28.dp)
+                            .clip(CircleShape)
+                            .background(bg)
+                            .border(2.dp, Color.White, CircleShape),
+                        contentAlignment = Alignment.Center,
+                    ) {
+                        Icon(
+                            imageVector = Icons.Default.Videocam,
+                            contentDescription = item.camera.name,
+                            tint = Color.White,
+                            modifier = Modifier.size(15.dp),
+                        )
+                    }
+                },
+            )
+
+            // Highlighted emerald marker on top for whichever camera is currently selected
+            selectedCamera?.let { active ->
                 Marker(
-                    state = MarkerState(position = LatLng(cam.latitude, cam.longitude)),
-                    title = cam.name,
-                    snippet = cam.corridor,
-                    onClick = {
-                        selectedCamera = cam
-                        true
-                    },
+                    state = MarkerState(position = LatLng(active.latitude, active.longitude)),
+                    icon = MapMarkerIcons.get(context, MapMarkerIcons.MarkerStyle.SELECTED),
+                    zIndex = 10f,
+                    onClick = { true },
                 )
             }
         }
 
-        // Floating corridor filter bar over the map so users can isolate any highway cleanly
+        // Floating corridor filter bar over the map
         CorridorFilterRow(
             corridors = corridors,
             selectedCorridor = selectedCorridor,
@@ -196,7 +294,7 @@ fun TrafficMapScreen(
                 onClick = { trafficEnabled = !trafficEnabled },
                 shape = RoundedCornerShape(50),
                 color = if (trafficEnabled) {
-                    MaterialTheme.colorScheme.primary
+                    BrandColors.Slate900
                 } else {
                     MaterialTheme.colorScheme.surface
                 },
@@ -207,14 +305,22 @@ fun TrafficMapScreen(
                     verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    Box(
+                        modifier = Modifier
+                            .size(8.dp)
+                            .clip(CircleShape)
+                            .background(
+                                if (trafficEnabled) BrandColors.LiveGreen else BrandColors.Slate400,
+                            ),
+                    )
                     Icon(
                         imageVector = Icons.Default.Traffic,
                         contentDescription = "Toggle traffic layer",
                         tint = if (trafficEnabled) Color.White else MaterialTheme.colorScheme.onSurface,
-                        modifier = Modifier.size(18.dp),
+                        modifier = Modifier.size(17.dp),
                     )
                     Text(
-                        text = if (trafficEnabled) "Traffic ON" else "Traffic OFF",
+                        text = if (trafficEnabled) "Traffic" else "Traffic Off",
                         style = MaterialTheme.typography.labelMedium,
                         color = if (trafficEnabled) Color.White else MaterialTheme.colorScheme.onSurface,
                     )
@@ -231,9 +337,11 @@ fun TrafficMapScreen(
                             ),
                         )
                     } else {
-                        cameraPositionState.move(
-                            CameraUpdateFactory.newLatLngZoom(TORONTO_CENTER, 12f),
-                        )
+                        scope.launch {
+                            cameraPositionState.animate(
+                                CameraUpdateFactory.newLatLngZoom(TORONTO_CENTER, 11.5f),
+                            )
+                        }
                     }
                 },
                 modifier = Modifier.size(44.dp),
@@ -248,6 +356,29 @@ fun TrafficMapScreen(
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(20.dp),
                     )
+                }
+            }
+        }
+
+        // Subtle compact legend when no camera preview card is open
+        if (selectedCamera == null) {
+            Surface(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 12.dp, bottom = 14.dp),
+                shape = RoundedCornerShape(50),
+                color = MaterialTheme.colorScheme.surface.copy(alpha = 0.94f),
+                shadowElevation = 3.dp,
+                border = BorderStroke(0.5.dp, MaterialTheme.colorScheme.outlineVariant),
+            ) {
+                Row(
+                    modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(10.dp),
+                ) {
+                    LegendDot(color = BrandColors.Cobalt, label = "Highway")
+                    LegendDot(color = BrandColors.Slate900, label = "City")
+                    LegendDot(color = BrandColors.FavoriteGold, label = "Saved")
                 }
             }
         }
@@ -275,7 +406,7 @@ fun TrafficMapScreen(
                             contentDescription = cam.name,
                             contentScale = ContentScale.Crop,
                             modifier = Modifier
-                                .size(width = 120.dp, height = 80.dp)
+                                .size(width = 122.dp, height = 80.dp)
                                 .clip(RoundedCornerShape(12.dp))
                                 .background(MaterialTheme.colorScheme.surfaceVariant),
                         )
@@ -339,5 +470,25 @@ fun TrafficMapScreen(
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun LegendDot(color: Color, label: String) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(5.dp),
+    ) {
+        Box(
+            modifier = Modifier
+                .size(9.dp)
+                .clip(CircleShape)
+                .background(color),
+        )
+        Text(
+            text = label,
+            style = MaterialTheme.typography.labelSmall,
+            color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
     }
 }

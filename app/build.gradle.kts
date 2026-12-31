@@ -41,8 +41,8 @@ android {
         applicationId = "com.torontotraffic.app"
         minSdk = 24
         targetSdk = 36
-        versionCode = 41
-        versionName = "2.0.1"
+        versionCode = 42
+        versionName = "2.1.0"
 
         testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
 
@@ -138,6 +138,7 @@ dependencies {
     implementation(libs.kotlinx.coroutines.android)
 
     implementation(libs.maps.compose)
+    implementation(libs.maps.compose.utils)
     implementation(libs.play.services.maps)
     implementation(libs.play.services.location)
     implementation(libs.play.services.ads)
