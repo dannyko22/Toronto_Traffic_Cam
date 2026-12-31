@@ -24,6 +24,14 @@ val admobBannerUnitIdRelease = localProp(
     "ADMOB_BANNER_UNIT_ID",
     "ca-app-pub-6778581968244410/2687499686",
 )
+val releaseStoreFilePath = localProp("RELEASE_STORE_FILE", "")
+val releaseStorePassword = localProp("RELEASE_STORE_PASSWORD", "")
+val releaseKeyAlias = localProp("RELEASE_KEY_ALIAS", "")
+val releaseKeyPassword = localProp("RELEASE_KEY_PASSWORD", "")
+val hasReleaseSigning = releaseStoreFilePath.isNotEmpty() &&
+    releaseStorePassword.isNotEmpty() &&
+    releaseKeyAlias.isNotEmpty() &&
+    releaseKeyPassword.isNotEmpty()
 
 android {
     namespace = "com.torontotraffic.app"
@@ -45,6 +53,17 @@ android {
         buildConfigField("String", "ONTARIO_511_API_KEY", "\"$ontario511ApiKey\"")
     }
 
+    signingConfigs {
+        if (hasReleaseSigning) {
+            create("release") {
+                storeFile = file(releaseStoreFilePath)
+                storePassword = releaseStorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+            }
+        }
+    }
+
     buildTypes {
         debug {
             // Official Google Mobile Ads test Banner Ad Unit ID for safe development
@@ -55,6 +74,9 @@ android {
             )
         }
         release {
+            if (hasReleaseSigning) {
+                signingConfig = signingConfigs.getByName("release")
+            }
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(
