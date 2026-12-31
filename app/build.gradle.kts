@@ -22,7 +22,7 @@ val ontario511ApiKey = localProp("ONTARIO_511_API_KEY", "")
 val admobAppId = localProp("ADMOB_APP_ID", "ca-app-pub-3940256099942544~3347511713")
 val admobBannerUnitIdRelease = localProp(
     "ADMOB_BANNER_UNIT_ID",
-    "ca-app-pub-6778581968244410/2687499686",
+    "ca-app-pub-3940256099942544/6300978111",
 )
 val releaseStoreFilePath = localProp("RELEASE_STORE_FILE", "")
 val releaseStorePassword = localProp("RELEASE_STORE_PASSWORD", "")

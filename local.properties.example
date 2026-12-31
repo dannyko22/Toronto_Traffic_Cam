@@ -16,7 +16,7 @@ ONTARIO_511_API_KEY=
 ADMOB_APP_ID=ca-app-pub-3940256099942544~3347511713
 
 # Optional: Override release Banner Ad Unit ID
-# ADMOB_BANNER_UNIT_ID=ca-app-pub-6778581968244410/2687499686
+# ADMOB_BANNER_UNIT_ID=ca-app-pub-xxxxxxxxxxxxxxxx/yyyyyyyyyy
 
 # Google Play Release Signing (kept strictly in gitignored local.properties)
 # Use forward slashes or escaped backslashes for the keystore path on Windows.
