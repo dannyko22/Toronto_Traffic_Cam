@@ -12,3 +12,6 @@
 *.keystore
 *.apk
 *.aab
+*.pem
+pepk.jar
+encrypted_private_key.zip
